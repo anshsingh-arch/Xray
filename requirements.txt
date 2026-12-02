@@ -1,0 +1,40 @@
+# XRay Intelligence — Tested Python Dependencies (Python 3.13 Windows)
+# On systems without NVIDIA CUDA, install PyTorch CPU wheels first:
+#   uv pip install --python .\.venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cpu torch torchvision
+
+# Core Numerical & Deep Learning
+numpy>=2.0.0
+torch>=2.5.0
+torchvision>=0.20.0
+torchxrayvision>=1.5.7
+scikit-image>=0.24.0
+scikit-learn>=1.5.0
+pandas>=2.2.0
+
+# Medical Imaging & Image Processing
+pydicom>=3.0.0
+Pillow>=10.4.0
+opencv-python-headless>=4.10.0
+
+# Radiology Report PDF Extraction & OCR
+PyMuPDF>=2.0.0
+rapidocr>=3.0.0
+onnxruntime>=1.19.0
+
+# FastAPI Backend & Validation
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+
+# PostgreSQL Database
+SQLAlchemy>=2.0.35
+psycopg[binary]>=3.2.0
+
+# Frontend / Streamlit Deployment
+streamlit>=1.41.0
+
+# Testing
+pytest>=8.3.0
+httpx>=0.27.2
