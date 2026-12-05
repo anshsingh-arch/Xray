@@ -106,6 +106,8 @@ For **Streamlit Community Cloud**, connect this repository with:
 
 ## CLI & Offline Training Usage
 
+For **Cloud GPU training (Google Colab T4/L4 or Kaggle GPU)** of MultiBone AI models (**FracAtlas**, **MURA**, **GRAZPEDWRI-DX**, and the **Anatomy Classifier**), open [notebooks/multibone_cloud_gpu_training.ipynb](notebooks/multibone_cloud_gpu_training.ipynb), export `multibone_checkpoints.zip`, and extract it into `D:\Xray\ml\checkpoints\`.
+
 Run single-image inference from PowerShell:
 
 ```powershell

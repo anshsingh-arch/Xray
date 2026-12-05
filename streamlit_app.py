@@ -22,6 +22,9 @@ from backend.app.core.exceptions import (
 from backend.app.services.imaging.inference import ChestXRayModelService, get_xray_model_service
 from backend.app.services.imaging.loader import load_radiograph_bytes
 from backend.app.services.imaging.pipeline import analyze_xray_bytes
+from backend.app.services.multibone.anatomy_classifier import classify_anatomy_bytes
+from backend.app.services.multibone.registry import get_model_registry
+from backend.app.services.multibone.router import route_and_analyze_xray
 from backend.app.services.report_analysis.pipeline import analyze_report_bytes
 
 
@@ -283,6 +286,94 @@ def _render_report_tab() -> None:
                     st.markdown(f"- {lim}")
 
 
+def _render_multibone_tab() -> None:
+    st.subheader("MultiBone AI — Anatomy Classification, Model Routing & Registry")
+    st.caption(
+        "Automatically classifies anatomy via DICOM headers / trained vision model, requests manual "
+        "region confirmation when uncertain, and routes strictly to a validated specialist model."
+    )
+
+    registry = get_model_registry()
+    reg_df = pd.DataFrame(
+        [
+            {
+                "Model ID": m.model_id,
+                "Status": m.status,
+                "Checkpoint": "Present" if m.checkpoint_present else "Missing",
+                "Regions": ", ".join(m.supported_anatomy),
+                "Population": m.patient_population,
+                "Dataset": m.training_dataset,
+            }
+            for m in registry
+        ]
+    )
+    with st.expander("Central Model Registry (Live Checkpoint Status)", expanded=True):
+        st.dataframe(reg_df, use_container_width=True, hide_index=True)
+
+    uploaded = st.file_uploader(
+        "Upload any radiograph for MultiBone anatomy classification & routing",
+        type=["dcm", "png", "jpg", "jpeg"],
+        key="multibone_uploader",
+    )
+    col_a, col_b = st.columns(2)
+    with col_a:
+        manual_region = st.selectbox(
+            "Anatomical Region (leave 'auto' for automatic classification)",
+            options=[
+                "auto",
+                "chest",
+                "shoulder",
+                "humerus",
+                "elbow",
+                "forearm",
+                "wrist",
+                "hand",
+                "finger",
+                "hip",
+                "femur",
+                "knee",
+                "leg",
+                "ankle",
+                "foot",
+                "spine",
+                "skull",
+            ],
+            key="mb_region_select",
+        )
+    with col_b:
+        age_group = st.radio(
+            "Patient Population (isolates pediatric wrist from adult models)",
+            options=["adult", "pediatric"],
+            horizontal=True,
+            key="mb_age_group",
+        )
+
+    if uploaded is not None and st.button("Classify & Route X-Ray", type="primary", key="mb_route_btn"):
+        raw = uploaded.getvalue()
+        try:
+            anat = classify_anatomy_bytes(raw, uploaded.name)
+            st.markdown("#### Automatic Anatomy Classification")
+            st.json(anat.model_dump())
+
+            chosen_region = None if manual_region == "auto" else manual_region
+            routed = route_and_analyze_xray(
+                data=raw,
+                filename=uploaded.name,
+                manual_region=chosen_region,  # type: ignore[arg-type]
+                patient_age_group=age_group,  # type: ignore[arg-type]
+            )
+            st.markdown("#### Routed Model Result")
+            if routed.status in {"manual_region_required", "model_not_trained_yet", "unsupported_region"}:
+                st.warning(f"Status: `{routed.status}` — " + " | ".join(routed.processing_errors))
+            elif routed.status == "inconclusive_abstained":
+                st.error("Inconclusive / Abstained: " + " | ".join(routed.processing_errors))
+            else:
+                st.success(f"Routed to `{routed.selected_model}` ({routed.processing_time_ms:.1f} ms)")
+            st.json(routed.model_dump())
+        except (InvalidInputFileError, OutOfScopeImageError) as exc:
+            st.error(str(exc))
+
+
 def _render_history_and_info_tab() -> None:
     st.subheader("Session Analysis Log (De-Identified)")
     st.caption(
@@ -307,9 +398,10 @@ def main() -> None:
     st.caption("Chest Radiograph & Radiology Report Research Workbench (Streamlit Deployment)")
     _render_disclaimer()
 
-    tab_xray, tab_report, tab_history = st.tabs(
+    tab_xray, tab_multibone, tab_report, tab_history = st.tabs(
         [
-            "🩻 Chest X-Ray Image Analysis",
+            "🩻 Chest X-Ray Analysis",
+            "🦴 MultiBone Router & Registry",
             "📄 Radiology Report Analysis",
             "🛡️ Session History & Info",
         ]
@@ -317,6 +409,8 @@ def main() -> None:
 
     with tab_xray:
         _render_xray_tab()
+    with tab_multibone:
+        _render_multibone_tab()
     with tab_report:
         _render_report_tab()
     with tab_history:

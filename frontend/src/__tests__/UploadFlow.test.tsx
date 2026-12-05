@@ -175,4 +175,85 @@ describe('XRay Intelligence Frontend Upload Flow', () => {
     expect(screen.getByText('Pneumothorax')).toBeInTheDocument();
     expect(screen.getByText(/Negated \/ Absent/i)).toBeInTheDocument();
   });
+
+  it('opens the Models Registry page and displays live model availability without fake metrics', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/health')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            app_name: 'XRay Intelligence',
+            environment: 'development',
+            imaging_model: 'densenet121-res224-all',
+            imaging_device: 'cpu',
+            ocr_engine: 'rapidocr',
+            database: { connected: false },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/models')) {
+        return new Response(
+          JSON.stringify({
+            total_models: 2,
+            active_models: 1,
+            models: [
+              {
+                model_id: 'torchxrayvision_densenet121_chest',
+                model_name: 'TorchXRayVision DenseNet121 (densenet121-res224-all)',
+                model_version: '1.5.7',
+                architecture: 'DenseNet-121',
+                training_dataset: 'Pooled CXR',
+                supported_anatomy: ['chest'],
+                supported_task: 'Chest scoring',
+                patient_population: 'adult',
+                supported_input_formats: ['DICOM', 'PNG', 'JPEG'],
+                preprocessing_requirements: 'XRV',
+                checkpoint_location: 'ml/checkpoints/chest.pt',
+                checkpoint_present: true,
+                status: 'active_pretrained',
+                output_labels: ['Cardiomegaly'],
+                evaluation_results: null,
+                license_info: 'Apache-2.0',
+                limitations: ['Adult frontal only.'],
+              },
+              {
+                model_id: 'mura_upper_extremity_abnormality',
+                model_name: 'Model A — MURA Upper-Extremity Abnormality Classifier',
+                model_version: '0.1.0',
+                architecture: 'DenseNet-121',
+                training_dataset: 'MURA',
+                supported_anatomy: ['wrist', 'elbow'],
+                supported_task: 'Upper-extremity normal vs abnormal',
+                patient_population: 'adult',
+                supported_input_formats: ['DICOM', 'PNG', 'JPEG'],
+                preprocessing_requirements: 'ImageNet',
+                checkpoint_location: 'ml/checkpoints/mura/best_model.pt',
+                checkpoint_present: false,
+                status: 'awaiting_training_checkpoint',
+                output_labels: ['normal', 'abnormal'],
+                evaluation_results: null,
+                license_info: 'Stanford AIMI',
+                limitations: ['Awaiting trained checkpoint.'],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Models/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/MultiBone AI Model Registry/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Active \(Pretrained\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Awaiting Trained Checkpoint/i).length).toBeGreaterThanOrEqual(1);
+  });
 });

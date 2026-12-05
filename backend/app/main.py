@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.multibone_routes import multibone_router
 from backend.app.api.routes import router as api_router
 from backend.app.core.config import get_settings
 from backend.app.database.session import init_db
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(api_router)
+    app.include_router(multibone_router)
     return app
 
 

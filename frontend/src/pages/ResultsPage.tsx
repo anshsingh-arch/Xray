@@ -238,6 +238,53 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ result, onBackToUpload
     );
   }
 
+  if (result.kind === 'multibone') {
+    const { data } = result;
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-white px-6 py-4 shadow-sm">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">
+              MultiBone AI Routed Analysis — {data.detected_region}
+            </h1>
+            <p className="text-xs text-slate-500">
+              Model: <code>{data.selected_model ?? 'None selected'}</code> · Source: {data.region_source} ·{' '}
+              {data.processing_time_ms} ms
+            </p>
+          </div>
+          <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-800">
+            {data.status}
+          </span>
+        </div>
+
+        {data.processing_errors.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+            {data.processing_errors.map((err, i) => (
+              <p key={i}>• {err}</p>
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-xs">
+          <p className="font-semibold text-slate-900">Human Review Status: {data.human_review_status}</p>
+          <p className="mt-1 text-slate-600">Uncertainty: {data.uncertainty_status}</p>
+          {data.detection_boxes.length > 0 && (
+            <div className="mt-3">
+              <p className="font-semibold text-slate-900">Localized Detection Boxes ({data.detection_boxes.length})</p>
+              <ul className="mt-1 space-y-1 font-mono">
+                {data.detection_boxes.map((b, i) => (
+                  <li key={i}>
+                    {b.label} (score={b.score.toFixed(3)}) [{b.x1}, {b.y1}, {b.x2}, {b.y2}]
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // Pipeline B: Radiology Report Analysis Results
   const { data } = result;
   const isUnreliable = data.reliability_status === 'unreliable_ocr';

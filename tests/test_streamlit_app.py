@@ -17,5 +17,5 @@ def test_streamlit_app_renders_tabs_and_disclaimer() -> None:
     assert not at.exception
     titles = [t.value for t in at.title]
     assert any("XRay Intelligence" in title for title in titles)
-    assert len(at.tabs) == 3
+    assert len(at.tabs) == 4
     assert len(at.warning) >= 1

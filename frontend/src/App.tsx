@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, FileText, History, Home, Scan, BarChart3 } from 'lucide-react';
+import { Activity, Cpu, FileText, History, Home, Scan, BarChart3 } from 'lucide-react';
 import { DisclaimerBanner } from './components/DisclaimerBanner';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
+import { ModelsPage } from './pages/ModelsPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { UploadReportPage } from './pages/UploadReportPage';
 import { UploadXrayPage } from './pages/UploadXrayPage';
 import { fetchHealth } from './services/api';
 import type { ActiveResult, HealthResponse } from './types/api';
 
-type PageKey = 'home' | 'xray' | 'report' | 'results' | 'history';
+type PageKey = 'home' | 'xray' | 'report' | 'results' | 'models' | 'history';
 
 export const App: React.FC = () => {
   const [page, setPage] = useState<PageKey>('home');
@@ -33,6 +34,7 @@ export const App: React.FC = () => {
     { key: 'xray', label: 'Upload X-Ray', icon: <Scan className="h-4 w-4" /> },
     { key: 'report', label: 'Upload Report', icon: <FileText className="h-4 w-4" /> },
     { key: 'results', label: 'Results', icon: <BarChart3 className="h-4 w-4" /> },
+    { key: 'models', label: 'Models', icon: <Cpu className="h-4 w-4" /> },
     { key: 'history', label: 'History', icon: <History className="h-4 w-4" /> },
   ];
 
@@ -98,6 +100,10 @@ export const App: React.FC = () => {
               setActiveResult({ kind: 'xray', data, fileName: file.name, previewUrl });
               setPage('results');
             }}
+            onCompleteMultiBone={(data, file, previewUrl) => {
+              setActiveResult({ kind: 'multibone', data, fileName: file.name, previewUrl });
+              setPage('results');
+            }}
           />
         )}
 
@@ -116,6 +122,8 @@ export const App: React.FC = () => {
             onBackToUpload={(kind) => setPage(kind)}
           />
         )}
+
+        {page === 'models' && <ModelsPage />}
 
         {page === 'history' && <HistoryPage />}
       </main>

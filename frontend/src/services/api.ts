@@ -1,6 +1,9 @@
 import type {
+  AnatomyClassificationResponse,
   HealthResponse,
   HistoryResponse,
+  ModelRegistryResponse,
+  MultiBoneAnalysisResponse,
   RadiologyReportAnalysisResponse,
   XRayAnalysisResponse,
 } from '../types/api';
@@ -55,6 +58,48 @@ export async function uploadReport(file: File): Promise<RadiologyReportAnalysisR
 
 export async function fetchHistory(limit = 30): Promise<HistoryResponse> {
   const res = await fetch(`${API_BASE}/api/history?limit=${limit}`);
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return res.json();
+}
+
+export async function fetchModels(): Promise<ModelRegistryResponse> {
+  const res = await fetch(`${API_BASE}/api/models`);
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return res.json();
+}
+
+export async function classifyAnatomy(file: File): Promise<AnatomyClassificationResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${API_BASE}/api/classify/anatomy`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return res.json();
+}
+
+export async function analyzeMultiBone(
+  file: File,
+  manualRegion?: string,
+  patientAgeGroup: 'adult' | 'pediatric' = 'adult'
+): Promise<MultiBoneAnalysisResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  if (manualRegion && manualRegion !== 'auto') {
+    form.append('manual_region', manualRegion);
+  }
+  form.append('patient_age_group', patientAgeGroup);
+  const res = await fetch(`${API_BASE}/api/analyze/multibone`, {
+    method: 'POST',
+    body: form,
+  });
   if (!res.ok) {
     throw new Error(await parseErrorMessage(res));
   }

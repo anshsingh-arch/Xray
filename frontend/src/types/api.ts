@@ -135,4 +135,85 @@ export interface HistoryResponse {
 
 export type ActiveResult =
   | { kind: 'xray'; data: XRayAnalysisResponse; previewUrl?: string; fileName: string }
-  | { kind: 'report'; data: RadiologyReportAnalysisResponse; previewUrl?: string; fileName: string };
+  | { kind: 'report'; data: RadiologyReportAnalysisResponse; previewUrl?: string; fileName: string }
+  | { kind: 'multibone'; data: MultiBoneAnalysisResponse; previewUrl?: string; fileName: string };
+
+export interface ModelRegistryEntry {
+  model_id: string;
+  model_name: string;
+  model_version: string;
+  architecture: string;
+  training_dataset: string;
+  supported_anatomy: string[];
+  supported_task: string;
+  patient_population: 'adult' | 'pediatric' | 'general_research';
+  supported_input_formats: string[];
+  preprocessing_requirements: string;
+  checkpoint_location: string;
+  checkpoint_present: boolean;
+  status:
+    | 'active_pretrained'
+    | 'active_trained'
+    | 'awaiting_training_checkpoint'
+    | 'research_not_trained'
+    | 'unsupported_no_validated_dataset';
+  output_labels: string[];
+  evaluation_results: Record<string, unknown> | null;
+  license_info: string;
+  limitations: string[];
+}
+
+export interface ModelRegistryResponse {
+  total_models: number;
+  active_models: number;
+  models: ModelRegistryEntry[];
+}
+
+export interface AnatomyClassificationResponse {
+  upload_id: string;
+  detected_region: string;
+  confidence: number | null;
+  classification_method: string;
+  requires_manual_selection: boolean;
+  uncertainty_status: string;
+  candidate_regions: string[];
+  dicom_hints: Record<string, string | null>;
+  warnings: string[];
+  processing_time_ms: number;
+}
+
+export interface FractureDetectionBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  score: number;
+  label: string;
+}
+
+export interface MultiBoneAnalysisResponse {
+  upload_id: string;
+  detected_region: string;
+  region_source: string;
+  selected_model: string | null;
+  selected_model_id: string | null;
+  model_version: string | null;
+  supported_task: string | null;
+  status:
+    | 'completed'
+    | 'inconclusive_abstained'
+    | 'manual_region_required'
+    | 'model_not_trained_yet'
+    | 'unsupported_region';
+  predicted_findings: Array<Record<string, unknown>>;
+  raw_model_scores: Record<string, number>;
+  calibrated_probabilities: Record<string, number> | null;
+  detection_boxes: FractureDetectionBox[];
+  image_quality_status: string;
+  uncertainty_status: string;
+  processing_errors: string[];
+  human_review_status: string;
+  limitations: string[];
+  disclaimer: string;
+  processing_time_ms: number;
+}
