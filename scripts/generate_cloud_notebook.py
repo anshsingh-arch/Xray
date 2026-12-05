@@ -86,19 +86,25 @@ print("EXPORTS_DIR:", EXPORTS_DIR)"""
         ),
         md("## 2. Load Repository & Install Dependencies"),
         code(
-            """# Point REPO_URL to your GitHub repo (push feature/multibone-ai first) or mount your repo folder.
-REPO_URL = "https://github.com/YOUR_USERNAME/YOUR_XRAY_REPO.git"
+            """import subprocess
+
+REPO_URL = "https://github.com/anshsingh-arch/Xray.git"
 REPO_BRANCH = "feature/multibone-ai"
 REPO_DIR = WORK_ROOT / "Xray"
 
 if not REPO_DIR.exists():
-    print("Clone your repository before running training cells:")
-    print(f"  !git clone -b {REPO_BRANCH} {REPO_URL} {REPO_DIR}")
+    print(f"Cloning {REPO_URL} (branch {REPO_BRANCH}) into {REPO_DIR}...")
+    subprocess.run(
+        ["git", "clone", "-b", REPO_BRANCH, REPO_URL, str(REPO_DIR)],
+        check=True,
+    )
 else:
     print("Repository ready at:", REPO_DIR)
+    subprocess.run(["git", "-C", str(REPO_DIR), "pull", "--ff-only"], check=False)
 
-if REPO_DIR.exists() and str(REPO_DIR) not in sys.path:
-    sys.path.insert(0, str(REPO_DIR))"""
+if str(REPO_DIR) not in sys.path:
+    sys.path.insert(0, str(REPO_DIR))
+print("Verified ml/multibone exists:", (REPO_DIR / "ml" / "multibone").is_dir())"""
         ),
         code(
             """# PyTorch & TorchVision are preinstalled on Colab/Kaggle GPU runtimes.
@@ -153,7 +159,9 @@ print("Using COCO JSON:", FRAC_COCO_JSON)
 print("Using images dir:", FRAC_IMAGES_DIR)
 
 RUN_FRACATLAS_TRAINING = True
-if RUN_FRACATLAS_TRAINING and FRAC_COCO_JSON.exists() and FRAC_IMAGES_DIR.exists():
+if RUN_FRACATLAS_TRAINING:
+    assert FRAC_COCO_JSON.exists(), f"Missing FracAtlas COCO JSON at {FRAC_COCO_JSON}"
+    assert FRAC_IMAGES_DIR.exists(), f"Missing FracAtlas images dir at {FRAC_IMAGES_DIR}"
     from ml.multibone.fracatlas import train_fracatlas
 
     frac_report = train_fracatlas(
@@ -165,8 +173,9 @@ if RUN_FRACATLAS_TRAINING and FRAC_COCO_JSON.exists() and FRAC_IMAGES_DIR.exists
         lr=1e-4,
     )
     print(json.dumps(frac_report, indent=2))
+    assert (EXPORTS_DIR / "fracatlas" / "best_model.pt").is_file(), "Checkpoint was not saved!"
 else:
-    print("Skipping FracAtlas training (verify REPO_DIR is cloned and dataset paths exist).")"""
+    print("FracAtlas training disabled.")"""
         ),
         md(
             """## 4. Model A — MURA Upper-Extremity Abnormality (Stanford AIMI DUA)
@@ -261,7 +270,11 @@ Expand-Archive -Path "$env:USERPROFILE\\Downloads\\multibone_checkpoints.zip" -D
 Then refresh `GET /api/models` or the **Models** page — every exported checkpoint will automatically switch to `active_trained`."""
         ),
         code(
-            """archive_base = WORK_ROOT / "multibone_checkpoints"
+            """exported_ckpts = list(EXPORTS_DIR.rglob("best_model.pt"))
+print("Exported checkpoints found:", [str(p) for p in exported_ckpts])
+assert exported_ckpts, "No trained best_model.pt found in EXPORTS_DIR! Check training cells above."
+
+archive_base = (Path("/kaggle/working") if IN_KAGGLE else WORK_ROOT) / "multibone_checkpoints"
 zip_path = Path(shutil.make_archive(str(archive_base), "zip", root_dir=str(EXPORTS_DIR)))
 print("Created checkpoint bundle:", zip_path, f"({round(zip_path.stat().st_size / 1024**2, 2)} MB)")
 
@@ -270,7 +283,7 @@ if IN_COLAB:
 
     files.download(str(zip_path))
 else:
-    print("Download multibone_checkpoints.zip from Kaggle Output or your working folder.")"""
+    print("Download multibone_checkpoints.zip from Kaggle Output (/kaggle/working/multibone_checkpoints.zip).")"""
         ),
     ]
 

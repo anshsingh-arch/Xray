@@ -148,7 +148,21 @@ class FracAtlasCocoDataset(Dataset):
             )
         payload = json.loads(coco_json_path.read_text(encoding="utf-8"))
         self.images_dir = images_dir
-        self.images: List[Dict[str, Any]] = payload.get("images", [])
+        # FracAtlas stores images inside subfolders (Fractured / Non_fractured); index recursively by basename.
+        self._file_index: Dict[str, Path] = {
+            p.name: p for p in images_dir.rglob("*") if p.is_file()
+        }
+        raw_images: List[Dict[str, Any]] = payload.get("images", [])
+        self.images: List[Dict[str, Any]] = [
+            info
+            for info in raw_images
+            if (images_dir / str(info["file_name"])).is_file()
+            or Path(str(info["file_name"])).name in self._file_index
+        ]
+        if not self.images:
+            raise FileNotFoundError(
+                f"No FracAtlas images from {coco_json_path} matched files under {images_dir}."
+            )
         self.ann_by_image: Dict[int, List[Dict[str, Any]]] = {}
         for ann in payload.get("annotations", []):
             self.ann_by_image.setdefault(int(ann["image_id"]), []).append(ann)
@@ -156,9 +170,15 @@ class FracAtlasCocoDataset(Dataset):
     def __len__(self) -> int:
         return len(self.images)
 
+    def _resolve_image_path(self, file_name: str) -> Path:
+        direct = self.images_dir / file_name
+        if direct.is_file():
+            return direct
+        return self._file_index[Path(file_name).name]
+
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         img_info = self.images[idx]
-        img_path = self.images_dir / str(img_info["file_name"])
+        img_path = self._resolve_image_path(str(img_info["file_name"]))
         with Image.open(img_path) as img:
             rgb = img.convert("RGB")
         tensor = TF.to_tensor(rgb)
@@ -225,6 +245,8 @@ def train_fracatlas(
 
     for epoch in range(1, epochs + 1):
         model.train()
+        running_loss = 0.0
+        steps = 0
         for images, targets in train_loader:
             images = [img.to(device) for img in images]
             targets = [{k: v.to(device) for k, v in t.items()} for t in targets]
@@ -233,6 +255,8 @@ def train_fracatlas(
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+            running_loss += float(loss.item())
+            steps += 1
 
         model.eval()
         gt_all, pred_boxes_all, pred_scores_all = [], [], []
@@ -244,6 +268,11 @@ def train_fracatlas(
                     pred_boxes_all.append(pred["boxes"].cpu().tolist())
                     pred_scores_all.append(pred["scores"].cpu().tolist())
         eval_res = evaluate_fracture_detections(gt_all, pred_boxes_all, pred_scores_all)
+        print(
+            f"[FracAtlas] Epoch {epoch}/{epochs} | train_loss={running_loss / max(steps, 1):.4f} "
+            f"| val_ap50={eval_res.ap_50:.4f} | val_f1={eval_res.f1:.4f} | mean_iou={eval_res.mean_iou_tp:.4f}",
+            flush=True,
+        )
         if eval_res.ap_50 >= best_ap:
             best_ap = eval_res.ap_50
             torch.save(
